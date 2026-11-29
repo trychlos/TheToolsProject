@@ -2,6 +2,12 @@
 
 ## ChangeLog
 
+### 4.33.2-rc.0
+
+    Release date: 
+
+    - 
+
 ### 4.33.1
 
     Release date: 2026-11-29
