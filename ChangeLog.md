@@ -2,9 +2,9 @@
 
 ## ChangeLog
 
-### 4.34.0-rc.0
+### 4.34.0
 
-    Release date: 
+    Release date: 2026-11-29
 
     - Add an optional -broker argument to all mqtt.pl verbs
 
