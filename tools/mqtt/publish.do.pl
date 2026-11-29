@@ -4,6 +4,7 @@
 # @(-) --[no]colored           color the output depending of the message level [${colored}]
 # @(-) --[no]dummy             dummy run [${dummy}]
 # @(-) --[no]verbose           run verbosely [${verbose}]
+# @(-) --broker=<broker>       the broker address as 'host[:port]' to be targeted [${broker}]
 # @(-) --topic=<name>          the topic to publish in [${topic}]
 # @(-) --payload=<name>        the message to be published [${payload}]
 # @(-) --[no]retain            with the 'retain' flag (ignored here) [${retain}]
@@ -44,6 +45,8 @@ my $defaults = {
 	retain => 'no'
 };
 
+$defaults->{broker} = TTP::MQTT::defaultBroker();
+my $opt_broker;
 my $opt_topic = $defaults->{topic};
 my $opt_payload = undef;
 my $opt_retain = false;
@@ -59,7 +62,7 @@ sub doPublish {
 		msgDummy( "considering publication successful" );
 		$result = true;
 	} else {
-		my $mqtt = TTP::MQTT::connect();
+		my $mqtt = TTP::MQTT::connect({ broker => $opt_broker });
 		if( $mqtt ){
 			$opt_payload //= "";
 			if( $opt_retain ){
@@ -87,6 +90,7 @@ if( !GetOptions(
 	"colored!"			=> sub { $ep->runner()->colored( @_ ); },
 	"dummy!"			=> sub { $ep->runner()->dummy( @_ ); },
 	"verbose!"			=> sub { $ep->runner()->verbose( @_ ); },
+	"broker=s"			=> \$opt_broker,
 	"topic=s"			=> \$opt_topic,
 	"payload=s"			=> \$opt_payload,
 	"retain!"			=> \$opt_retain	)){
@@ -103,6 +107,7 @@ if( $ep->runner()->help()){
 msgVerbose( "got colored='".( $ep->runner()->colored() ? 'true':'false' )."'" );
 msgVerbose( "got dummy='".( $ep->runner()->dummy() ? 'true':'false' )."'" );
 msgVerbose( "got verbose='".( $ep->runner()->verbose() ? 'true':'false' )."'" );
+msgVerbose( "got broker='$opt_broker'" );
 msgVerbose( "got topic='$opt_topic'" );
 msgVerbose( "got payload='$opt_payload'" );
 msgVerbose( "got retain='".( $opt_retain ? 'true':'false' )."'" );

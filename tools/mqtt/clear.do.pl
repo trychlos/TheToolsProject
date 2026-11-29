@@ -4,7 +4,8 @@
 # @(-) --[no]colored           color the output depending of the message level [${colored}]
 # @(-) --[no]dummy             dummy run [${dummy}]
 # @(-) --[no]verbose           run verbosely [${verbose}]
-# @(-) --topic=<name>          the topic to publish in [${topic}]
+# @(-) --broker=<broker>       the broker address as 'host[:port]' to be targeted [${broker}]
+# @(-) --topic=<name>          the topic to clear in [${topic}]
 # @(-) --[no]check             check that the topics have been successfully cleared [${check}]
 #
 # TheToolsProject - Tools System and Working Paradigm for IT Production
@@ -40,6 +41,8 @@ my $defaults = {
 	check => 'yes'
 };
 
+$defaults->{broker} = TTP::MQTT::defaultBroker();
+my $opt_broker;
 my $opt_topic = $defaults->{topic};
 my $opt_check = true;
 
@@ -68,7 +71,7 @@ sub doClear {
 			# clear the to-be-cleared topics
 			foreach my $it ( @{$cleared} ){
 				msgVerbose( "clearing '$it' message" );
-				my $res = TTP::commandExec( "mqtt.pl publish -topic $it -payload \"\" -retain -nocolored" );
+				my $res = TTP::commandExec( "mqtt.pl publish -broker $opt_broker -topic $it -payload \"\" -retain -nocolored" );
 				if( $res->{success} ){
 					$success_count += 1;
 				}
@@ -106,7 +109,7 @@ sub doClear {
 # returns the lists of all retained and to-be-cleared messages
 
 sub _filter_retained {
-	my $retained = TTP::filter( "mqtt.pl retained -get -nocolored" );
+	my $retained = TTP::filter( "mqtt.pl retained -broker $opt_broker -get -nocolored" );
 	my $cleared = [];
 	# filter the to-be-cleared topics with an insensitive case match
 	foreach my $it ( @{${retained}} ){
@@ -127,6 +130,7 @@ if( !GetOptions(
 	"colored!"			=> sub { $ep->runner()->colored( @_ ); },
 	"dummy!"			=> sub { $ep->runner()->dummy( @_ ); },
 	"verbose!"			=> sub { $ep->runner()->verbose( @_ ); },
+	"broker=s"			=> \$opt_broker,
 	"topic=s"			=> \$opt_topic,
 	"check!"			=> \$opt_check )){
 
@@ -142,6 +146,7 @@ if( $ep->runner()->help()){
 msgVerbose( "got colored='".( $ep->runner()->colored() ? 'true':'false' )."'" );
 msgVerbose( "got dummy='".( $ep->runner()->dummy() ? 'true':'false' )."'" );
 msgVerbose( "got verbose='".( $ep->runner()->verbose() ? 'true':'false' )."'" );
+msgVerbose( "got broker='$opt_broker'" );
 msgVerbose( "got topic='$opt_topic'" );
 msgVerbose( "got check='".( $opt_check ? 'true':'false' )."'" );
 

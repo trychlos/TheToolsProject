@@ -2,11 +2,11 @@
 
 ## ChangeLog
 
-### 4.33.2-rc.0
+### 4.34.0-rc.0
 
     Release date: 
 
-    - 
+    - Add an optional -broker argument to all mqtt.pl verbs
 
 ### 4.33.1
 

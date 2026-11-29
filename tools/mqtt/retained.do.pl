@@ -4,6 +4,7 @@
 # @(-) --[no]colored           color the output depending of the message level [${colored}]
 # @(-) --[no]dummy             dummy run (ignored here) [${dummy}]
 # @(-) --[no]verbose           run verbosely [${verbose}]
+# @(-) --broker=<broker>       the broker address as 'host[:port]' to be targeted [${broker}]
 # @(-) --[no]get               get the messages [${get}]
 # @(-) --wait=<time>           timeout to wait for messages [${wait}]
 #
@@ -42,6 +43,8 @@ my $defaults = {
 	wait => 5
 };
 
+$defaults->{broker} = TTP::MQTT::defaultBroker();
+my $opt_broker;
 my $opt_get = false;
 my $opt_wait = $defaults->{wait};
 
@@ -56,7 +59,7 @@ my $count = 0;
 sub doGetRetained {
 	msgOut( "getting the retained messages..." );
 
-	my $mqtt = TTP::MQTT::connect();
+	my $mqtt = TTP::MQTT::connect({ broker => $opt_broker });
 	if( $mqtt ){
 		my $loop = true;
 		$mqtt->subscribe( '#' => \&doWork );
@@ -106,6 +109,7 @@ if( !GetOptions(
 	"colored!"			=> sub { $ep->runner()->colored( @_ ); },
 	"dummy!"			=> sub { $ep->runner()->dummy( @_ ); },
 	"verbose!"			=> sub { $ep->runner()->verbose( @_ ); },
+	"broker=s"			=> \$opt_broker,
 	"get!"				=> \$opt_get,
 	"wait=i"			=> \$opt_wait )){
 
@@ -121,6 +125,7 @@ if( $ep->runner()->help()){
 msgVerbose( "got colored='".( $ep->runner()->colored() ? 'true':'false' )."'" );
 msgVerbose( "got dummy='".( $ep->runner()->dummy() ? 'true':'false' )."'" );
 msgVerbose( "got verbose='".( $ep->runner()->verbose() ? 'true':'false' )."'" );
+msgVerbose( "got broker='$opt_broker'" );
 msgVerbose( "got get='".( $opt_get ? 'true':'false' )."'" );
 msgVerbose( "got wait='$opt_wait'" );
 

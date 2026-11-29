@@ -57,33 +57,22 @@ sub connect {
 	my $mqtt = undef;
 	$sockopts //= {};
 
-	my $broker = $args->{broker};
-	if( !$broker ){
-		$broker = $ep->var([ 'MQTTGateway', 'host' ]);
-		if( !$broker ){
-			$broker = $ep->var([ 'MQTTGateway', 'broker' ]);
-			if( $broker ){
-				msgWarn( "'MQTTGateway.broker' property is deprecated in favor of 'MQTTGateway.host' since v4.2. You should update your code and/or your configurations." );
-			}
+	my $broker = $args->{broker} || defaultBroker();
+	msgVerbose( __PACKAGE__."::connect() broker='$broker'" );
+	my $account;
+	my $password;
+	if( !TTP::errs()){
+		( $account, $password ) = _getCredentials( $broker );
+		my $wantsAccount = $ep->var([ 'MQTTGateway', 'wantsAccount' ]);
+		$wantsAccount = true if !defined $wantsAccount;
+		my $wantsPassword = $ep->var([ 'MQTTGateway', 'wantsPassword' ]);
+		$wantsPassword = true if !defined $wantsPassword;
+		if( $wantsAccount && !$account ){
+			msgErr( __PACKAGE__."::connect() account not found while required by configuration" );
 		}
-		my $port = $ep->var([ 'MQTTGateway', 'port' ]);
-		if( $port ){
-			msgWarn( "'MQTTGateway.port' property is deprecated in favor of 'MQTTGateway.host' since v4.2. You should update your code and/or your configurations." );
-			$broker = "$broker:$port";
+		if( $wantsPassword && !$password ){
+			msgErr( __PACKAGE__."::connect() password not found while required by the configuration" );
 		}
-	}
-	msgErr( __PACKAGE__."::connect() broker is not configured nor provided as an argument" ) if !$broker;
-
-	my ( $account, $password ) = _getCredentials( $broker );
-	my $wantsAccount = $ep->var([ 'MQTTGateway', 'wantsAccount' ]);
-	$wantsAccount = true if !defined $wantsAccount;
-	my $wantsPassword = $ep->var([ 'MQTTGateway', 'wantsPassword' ]);
-	$wantsPassword = true if !defined $wantsPassword;
-	if( $wantsAccount && !$account ){
-		msgErr( __PACKAGE__."::connect() account not found while required by configuration" );
-	}
-	if( $wantsPassword && !$password ){
-		msgErr( __PACKAGE__."::connect() password not found while required by the configuration" );
 	}
 
 	if( !TTP::errs()){
@@ -111,6 +100,30 @@ sub connect {
 	}
 	
 	return $mqtt;
+}
+
+# ------------------------------------------------------------------------------------------------
+# (I):
+# - none
+# (O):
+# - the default broker DNS name
+
+sub defaultBroker {
+	my $broker = $ep->var([ 'MQTTGateway', 'host' ]);
+	if( !$broker ){
+		$broker = $ep->var([ 'MQTTGateway', 'broker' ]);
+		if( $broker ){
+			msgWarn( "'MQTTGateway.broker' property is deprecated in favor of 'MQTTGateway.host' since v4.2. You should update your code and/or your configurations." );
+		}
+	}
+	my $port = $ep->var([ 'MQTTGateway', 'port' ]);
+	if( $port ){
+		msgWarn( "'MQTTGateway.port' property is deprecated in favor of 'MQTTGateway.host' since v4.2. You should update your code and/or your configurations." );
+		$broker = "$broker:$port";
+	}
+	msgErr( __PACKAGE__."::connect() broker is not configured nor provided as an argument" ) if !$broker;
+
+	return $broker;
 }
 
 # ------------------------------------------------------------------------------------------------
