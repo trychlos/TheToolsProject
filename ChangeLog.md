@@ -2,9 +2,9 @@
 
 ## ChangeLog
 
-### 4.33.1-rc.0
+### 4.33.1
 
-    Release date: 
+    Release date: 2026-11-29
 
     - Improve telemetry.pl ping to distinguish latency alert from error alert, deprecating (while still supporting) --alert-<medium> options
 
@@ -115,4 +115,4 @@
 
 ---
 P. Wieser
-- Last updated on 2026, November 21st
+- Last updated on 2026, November 29th
