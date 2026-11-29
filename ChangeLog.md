@@ -6,7 +6,7 @@
 
     Release date: 
 
-    - 
+    - Improve telemetry.pl ping to distinguish latency alert from error alert, deprecating (while still supporting) --alert-<medium> options
 
 ### 4.33.0
 

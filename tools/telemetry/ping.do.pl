@@ -1,30 +1,39 @@
 # @(#) ping a device and publish the telemetry
 #
-# @(-) --[no]help              print this message, and exit [${help}]
-# @(-) --[no]colored           color the output depending of the message level [${colored}]
-# @(-) --[no]dummy             dummy run (ignored here) [${dummy}]
-# @(-) --[no]verbose           run verbosely [${verbose}]
-# @(-) --device=<name>         the device to be pinged [${device}]
-# @(-)   alert options:
-# @(-) --[no]alert-file        create a JSON file alert, monitorable e.g. by the alert daemon [${alert_file}]
-# @(-) --[no]alert-mms         send the alert by MMS [${alert_mms}]
-# @(-) --[no]alert-mqtt        send the alert on the MQTT bus [${alert_mqtt}]
-# @(-) --[no]alert-sms         send the alert by SMS [${alert_sms}]
-# @(-) --[no]alert-smtp        send the alert by SMTP [${alert_smtp}]
-# @(-) --[no]alert-tts         send the alert with text-to-speech [${alert_tts}]
-# @(-) --errors=<count>        override the configured errors count threshold [${errors}]
+# @(-) --[no]help                     print this message, and exit [${help}]
+# @(-) --[no]colored                  color the output depending of the message level [${colored}]
+# @(-) --[no]dummy                    dummy run (ignored here) [${dummy}]
+# @(-) --[no]verbose                  run verbosely [${verbose}]
+# @(-) --device=<name>                the device to be pinged [${device}]
+# @(-)   « alert on latency thereshold » options:
+# @(-) --[no]latency-alert-file       create a JSON file alert, monitorable e.g. by the alert daemon [${latency_alert_file}]
+# @(-) --[no]latency-alert-mms        send the alert by MMS [${latency_alert_mms}]
+# @(-) --[no]latency-alert-mqtt       send the alert on the MQTT bus [${latency_alert_mqtt}]
+# @(-) --[no]latency-alert-sms        send the alert by SMS [${latency_alert_sms}]
+# @(-) --[no]latency-alert-smtp       send the alert by SMTP [${latency_alert_smtp}]
+# @(-) --[no]latency-alert-tts        send the alert with text-to-speech [${latency_alert_tts}]
+# @(-) --latency-threshold=<latency>  override the configured latency threshold [${latency_threshold}]
+# @(-)   « alert on no ping » options:
+# @(-) --[no]ping-alert-file          create a JSON file alert, monitorable e.g. by the alert daemon [${ping_alert_file}]
+# @(-) --[no]ping-alert-mms           send the alert by MMS [${ping_alert_mms}]
+# @(-) --[no]ping-alert-mqtt          send the alert on the MQTT bus [${ping_alert_mqtt}]
+# @(-) --[no]ping-alert-sms           send the alert by SMS [${ping_alert_sms}]
+# @(-) --[no]ping-alert-smtp          send the alert by SMTP [${ping_alert_smtp}]
+# @(-) --[no]ping-alert-tts           send the alert with text-to-speech [${ping_alert_tts}]
+# @(-) --ping-errors=<count>          override the configured errors count threshold [${ping_errors}]
 # @(-)   telemetry options:
-# @(-) --metric=<name>         the metric to be published [${metric}]
-# @(-) --description=<string>  a one-line help description [${description}]
-# @(-) --[no]publish-mqtt      publish the metrics to the (MQTT-based) messaging system [${publish_mqtt}]
-# @(-) --mqttPrefix=<prefix>   prefix the metric name when publishing to the (MQTT-based) messaging system [${mqttPrefix}]
-# @(-) --[no]publish-http      publish the metrics to the (HTTP-based) Prometheus PushGateway system [${publish_http}]
-# @(-) --httpPrefix=<prefix>   prefix the metric name when publishing to the (HTTP-based) Prometheus PushGateway system [${httpPrefix}]
-# @(-) --[no]publish-text      publish the metrics to the (text-based) Prometheus TextFile Collector system [${publish_text}]
-# @(-) --textPrefix=<prefix>   prefix the metric name when publishing to the (text-based) Prometheus TextFile Collector system [${textPrefix}]
-# @(-) --prepend=<name=value>  label to be prepended to the telemetry metrics, may be specified several times or as a comma-separated list [${prepend}]
-# @(-) --append=<name=value>   label to be appended to the telemetry metrics, may be specified several times or as a comma-separated list [${append}]
-# @(-) --latency=<latency>     override the configured latency threshold [${latency}]
+# @(-) --metric=<name>                the metric to be published [${metric}]
+# @(-) --description=<string>         a one-line help description [${description}]
+# @(-) --[no]publish-mqtt             publish the metrics to the (MQTT-based) messaging system [${publish_mqtt}]
+# @(-) --mqttPrefix=<prefix>          prefix the metric name when publishing to the (MQTT-based) messaging system [${mqttPrefix}]
+# @(-) --[no]publish-http             publish the metrics to the (HTTP-based) Prometheus PushGateway system [${publish_http}]
+# @(-) --httpPrefix=<prefix>          prefix the metric name when publishing to the (HTTP-based) Prometheus PushGateway system [${httpPrefix}]
+# @(-) --[no]publish-text             publish the metrics to the (text-based) Prometheus TextFile Collector system [${publish_text}]
+# @(-) --textPrefix=<prefix>          prefix the metric name when publishing to the (text-based) Prometheus TextFile Collector system [${textPrefix}]
+# @(-) --prepend=<name=value>         label to be prepended to the telemetry metrics, may be specified several times or as a comma-separated list [${prepend}]
+# @(-) --append=<name=value>          label to be appended to the telemetry metrics, may be specified several times or as a comma-separated list [${append}]
+#
+# @(@) When publishing telemetry, both latency and errors count metrics are published.
 #
 # TheToolsProject - Tools System and Working Paradigm for IT Production
 # Copyright (©) 1998-2023 Pierre Wieser (see AUTHORS)
@@ -92,32 +101,60 @@ my $Const = {
 };
 
 # alert options
+# latency and no ping alerts have same site-level defaults, though the user may select them independently
 my ( $opt_alert_file, $file_enabled ) = TTP::alertsWithFile();
-$defaults->{alert_file} = $opt_alert_file && $file_enabled ? 'yes' : 'no';
-my $opt_alert_file_set = false;
+my $opt_latency_alert_file = $opt_alert_file;
+$defaults->{latency_alert_file} = $opt_alert_file && $file_enabled ? 'yes' : 'no';
+my $opt_latency_alert_file_set = false;
+my $opt_ping_alert_file = $opt_alert_file;
+$defaults->{ping_alert_file} = $opt_alert_file && $file_enabled ? 'yes' : 'no';
+my $opt_ping_alert_file_set = false;
 
 my ( $opt_alert_mms, $mms_enabled ) = TTP::alertsWithMms();
-$defaults->{alert_mms} = $opt_alert_mms && $mms_enabled ? 'yes' : 'no';
-my $opt_alert_mms_set = false;
+my $opt_latency_alert_mms = $opt_alert_mms;
+$defaults->{latency_alert_mms} = $opt_latency_alert_mms && $mms_enabled ? 'yes' : 'no';
+my $opt_latency_alert_mms_set = false;
+my $opt_ping_alert_mms = $opt_alert_mms;
+$defaults->{ping_alert_mms} = $opt_ping_alert_mms && $mms_enabled ? 'yes' : 'no';
+my $opt_ping_alert_mms_set = false;
 
-my ( $opt_alert_mqtt, $mqtt_enabled ) = TTP::alertsWithMms();
-$defaults->{alert_mqtt} = $opt_alert_mqtt && $mqtt_enabled ? 'yes' : 'no';
-my $opt_alert_mqtt_set = false;
+my ( $opt_alert_mqtt, $mqtt_enabled ) = TTP::alertsWithMqtt();
+my $opt_latency_alert_mqtt = $opt_alert_mqtt;
+$defaults->{latency_alert_mqtt} = $opt_latency_alert_mqtt && $mqtt_enabled ? 'yes' : 'no';
+my $opt_latency_alert_mqtt_set = false;
+my $opt_ping_alert_mqtt = $opt_alert_mqtt;
+$defaults->{ping_alert_mqtt} = $opt_ping_alert_mqtt && $mqtt_enabled ? 'yes' : 'no';
+my $opt_ping_alert_mqtt_set = false;
 
 my ( $opt_alert_sms, $sms_enabled ) = TTP::alertsWithSms();
-$defaults->{alert_sms} = $opt_alert_sms && $sms_enabled ? 'yes' : 'no';
-my $opt_alert_sms_set = false;
+my $opt_latency_alert_sms = $opt_alert_sms;
+$defaults->{latency_alert_sms} = $opt_latency_alert_sms && $sms_enabled ? 'yes' : 'no';
+my $opt_latency_alert_sms_set = false;
+my $opt_ping_alert_sms = $opt_alert_sms;
+$defaults->{ping_alert_sms} = $opt_ping_alert_sms && $sms_enabled ? 'yes' : 'no';
+my $opt_ping_alert_sms_set = false;
 
 my ( $opt_alert_smtp, $smtp_enabled ) = TTP::alertsWithSmtp();
-$defaults->{alert_smtp} = $opt_alert_smtp && $smtp_enabled ? 'yes' : 'no';
-my $opt_alert_smtp_set = false;
+my $opt_latency_alert_smtp = $opt_alert_smtp;
+$defaults->{latency_alert_smtp} = $opt_latency_alert_smtp && $smtp_enabled ? 'yes' : 'no';
+my $opt_latency_alert_smtp_set = false;
+my $opt_ping_alert_smtp = $opt_alert_smtp;
+$defaults->{ping_alert_smtp} = $opt_ping_alert_smtp && $smtp_enabled ? 'yes' : 'no';
+my $opt_ping_alert_smtp_set = false;
 
 my ( $opt_alert_tts, $tts_enabled ) = TTP::alertsWithTts();
-$defaults->{alert_tts} = $opt_alert_tts && $tts_enabled ? 'yes' : 'no';
-my $opt_alert_tts_set = false;
+my $opt_latency_alert_tts = $opt_alert_tts;
+$defaults->{latency_alert_tts} = $opt_latency_alert_tts && $tts_enabled ? 'yes' : 'no';
+my $opt_latency_alert_tts_set = false;
+my $opt_ping_alert_tts = $opt_alert_tts;
+$defaults->{ping_alert_tts} = $opt_ping_alert_tts && $tts_enabled ? 'yes' : 'no';
+my $opt_ping_alert_tts_set = false;
 
-my $opt_errors = TTP::Telemetry::var([ 'ping', 'errors', 'alert', 'threshold' ]) // $Const->{errors}{threshold};
-$defaults->{errors} = $opt_errors;
+my $opt_latency_threshold = TTP::Telemetry::var([ 'ping', 'latency', 'alert', 'threshold' ]) // $Const->{latency}{threshold};
+$defaults->{latency_threshold} = $opt_latency_threshold;
+
+my $opt_ping_errors = TTP::Telemetry::var([ 'ping', 'errors', 'alert', 'threshold' ]) // $Const->{errors}{threshold};
+$defaults->{ping_errors} = $opt_ping_errors;
 
 # telemetry options
 my $opt_publish_mqtt = TTP::Telemetry::Mqtt::getDefault();
@@ -132,9 +169,6 @@ my $opt_publish_text = TTP::Telemetry::Text::getDefault();
 $defaults->{publish_text} = $opt_publish_text ? 'yes' : 'no';
 my $opt_publish_text_set = false;
 
-my $opt_latency = TTP::Telemetry::var([ 'ping', 'latency', 'alert', 'threshold' ]) // $Const->{latency}{threshold};
-$defaults->{latency} = $opt_latency;
-
 # -------------------------------------------------------------------------------------------------
 # Giving the output of the publication, manage the alert
 # Alert media are not overridable on the command-line
@@ -145,21 +179,21 @@ sub alert {
 	# do we have alerts ?
 	my $enabled = TTP::Telemetry::var([ 'ping', $which, 'alert', 'enabled' ]) // true;
 	if( $enabled ){
-		my $threshold = $which eq 'errors' ? $opt_errors : ( $which eq 'latency' ? $opt_latency : 'UNEXPECTED' );
+		my $threshold = $which eq 'errors' ? $opt_ping_errors : ( $which eq 'latency' ? $opt_latency_threshold : 'UNEXPECTED' );
 		if( $threshold eq 'UNEXPECTED' ){
 			msgWarn( "unexpected which='$which', giving up" );
 		} elsif( $res->{value} >= $threshold ){
-			my $file = $opt_alert_file_set && $opt_alert_file ? "--file" : "";
-			my $mms = $opt_alert_mms_set && $opt_alert_mms ? "--mms" : "";
-			my $mqtt = $opt_alert_mqtt_set && $opt_alert_mqtt ? "--mqtt" : "";
-			my $sms = $opt_alert_sms_set && $opt_alert_sms ? "--sms" : "";
-			my $smtp = $opt_alert_smtp_set && $opt_alert_smtp ? "--smtp" : "";
-			my $tts = $opt_alert_tts_set && $opt_alert_tts ? "--tts" : "";
+			my $file = ( $which eq 'errors' && $opt_ping_alert_file_set && $opt_ping_alert_file ) || ( $which eq 'latency' && $opt_latency_alert_file_set && $opt_latency_alert_file ) ? "--file" : "";
+			my $mms = ( $which eq 'errors' && $opt_ping_alert_mms_set && $opt_ping_alert_mms ) || ( $which eq 'latency' && $opt_latency_alert_mms_set && $opt_latency_alert_mms ) ? "--mms" : "";
+			my $mqtt = ( $which eq 'errors' && $opt_ping_alert_mqtt_set && $opt_ping_alert_mqtt ) || ( $which eq 'latency' && $opt_latency_alert_mqtt_set && $opt_latency_alert_mqtt ) ? "--mqtt" : "";
+			my $sms = ( $which eq 'errors' && $opt_ping_alert_sms_set && $opt_ping_alert_sms ) || ( $which eq 'latency' && $opt_latency_alert_sms_set && $opt_latency_alert_sms ) ? "--sms" : "";
+			my $smtp = ( $which eq 'errors' && $opt_ping_alert_smtp_set && $opt_ping_alert_smtp ) || ( $which eq 'latency' && $opt_latency_alert_smtp_set && $opt_latency_alert_smtp ) ? "--smtp" : "";
+			my $tts = ( $which eq 'errors' && $opt_ping_alert_tts_set && $opt_ping_alert_tts ) || ( $which eq 'latency' && $opt_latency_alert_tts_set && $opt_latency_alert_tts ) ? "--tts" : "";
 			my $title = $which eq "errors" ? "$opt_device doesn't answer to ping (errors count=$res->{value})" : "$opt_device exhibits high $res->{value} ms latency";
 			my $command = "ttp.pl alert -title \"$title\" $file $mms $mqtt $sms $smtp $tts";
 			TTP::commandExec( $command );
 		} else {
-			msgVerbose( "value='$res->{value}' less than threshold='$threshold', do not alert" );
+			msgVerbose( "$which: value='$res->{value}' less than threshold='$threshold', do not alert" );
 		}
 	} else {
 		msgVerbose( "$which alert is disabled by configuration" );
@@ -326,38 +360,119 @@ if( !GetOptions(
 	"device=s"			=> \$opt_device,
 	"metric=s"			=> \$opt_metric,
 	"description=s"		=> \$opt_description,
-	# alert options
-	"alert-file!"		=> sub {
+	# latency alert options
+	"latency-alert-file!"		=> sub {
 		my( $name, $value ) = @_;
-		$opt_alert_file = $value;
-		$opt_alert_file_set = true;
+		$opt_latency_alert_file = $value;
+		$opt_latency_alert_file_set = true;
 	},
-	"alert-mms!"		=> sub {
+	"latency-alert-mms!"		=> sub {
 		my( $name, $value ) = @_;
-		$opt_alert_mms = $value;
-		$opt_alert_mms_set = true;
+		$opt_latency_alert_mms = $value;
+		$opt_latency_alert_mms_set = true;
 	},
-	"alert-mqtt!"		=> sub {
+	"latency-alert-mqtt!"		=> sub {
 		my( $name, $value ) = @_;
-		$opt_alert_mqtt = $value;
-		$opt_alert_mqtt_set = true;
+		$opt_latency_alert_mqtt = $value;
+		$opt_latency_alert_mqtt_set = true;
 	},
-	"alert-sms!"		=> sub {
+	"latency-alert-sms!"		=> sub {
 		my( $name, $value ) = @_;
-		$opt_alert_sms = $value;
-		$opt_alert_sms_set = true;
+		$opt_latency_alert_sms = $value;
+		$opt_latency_alert_sms_set = true;
 	},
-	"alert-smtp!"		=> sub {
+	"latency-alert-smtp!"		=> sub {
 		my( $name, $value ) = @_;
-		$opt_alert_smtp = $value;
-		$opt_alert_smtp_set = true;
+		$opt_latency_alert_smtp = $value;
+		$opt_latency_alert_smtp_set = true;
 	},
-	"alert-tts!"		=> sub {
+	"latency-alert-tts!"		=> sub {
 		my( $name, $value ) = @_;
-		$opt_alert_tts = $value;
-		$opt_alert_tts_set = true;
+		$opt_latency_alert_tts = $value;
+		$opt_latency_alert_tts_set = true;
 	},
-	"errors=i"			=> \$opt_errors,
+	"latency-threshold=i"		=> \$opt_latency_threshold,
+	# no ping alert options
+	"ping-alert-file!"			=> sub {
+		my( $name, $value ) = @_;
+		$opt_ping_alert_file = $value;
+		$opt_ping_alert_file_set = true;
+	},
+	"ping-alert-mms!"			=> sub {
+		my( $name, $value ) = @_;
+		$opt_ping_alert_mms = $value;
+		$opt_ping_alert_mms_set = true;
+	},
+	"ping-alert-mqtt!"			=> sub {
+		my( $name, $value ) = @_;
+		$opt_ping_alert_mqtt = $value;
+		$opt_ping_alert_mqtt_set = true;
+	},
+	"ping-alert-sms!"			=> sub {
+		my( $name, $value ) = @_;
+		$opt_ping_alert_sms = $value;
+		$opt_ping_alert_sms_set = true;
+	},
+	"ping-alert-smtp!"			=> sub {
+		my( $name, $value ) = @_;
+		$opt_ping_alert_smtp = $value;
+		$opt_ping_alert_smtp_set = true;
+	},
+	"ping-alert-tts!"			=> sub {
+		my( $name, $value ) = @_;
+		$opt_ping_alert_tts = $value;
+		$opt_ping_alert_tts_set = true;
+	},
+	"ping-errors=i"				=> \$opt_ping_errors,
+	# historical alert options are still left available while triggering a warning
+	"alert-file!"				=> sub {
+		my( $name, $value ) = @_;
+		$opt_latency_alert_file = $value;
+		$opt_latency_alert_file_set = true;
+		$opt_ping_alert_file = $value;
+		$opt_ping_alert_file_set = true;
+		msgWarn( "'--alert-file is deprecated starting with v4.33.1, please use either '--latency-alert-file' or '--ping-alert-file' (or both)" );
+	},
+	"alert-mms!"				=> sub {
+		my( $name, $value ) = @_;
+		$opt_latency_alert_mqtt = $value;
+		$opt_latency_alert_mqtt_set = true;
+		$opt_ping_alert_mms = $value;
+		$opt_ping_alert_mms_set = true;
+		msgWarn( "'--alert-mms is deprecated starting with v4.33.1, please use either '--latency-alert-mms' or '--ping-alert-mms' (or both)" );
+	},
+	"alert-mqtt!"				=> sub {
+		my( $name, $value ) = @_;
+		$opt_latency_alert_mqtt = $value;
+		$opt_latency_alert_mqtt_set = true;
+		$opt_ping_alert_mqtt = $value;
+		$opt_ping_alert_mqtt_set = true;
+		msgWarn( "'--alert-mqtt is deprecated starting with v4.33.1, please use either '--latency-alert-mqtt' or '--ping-alert-mqtt' (or both)" );
+	},
+	"alert-sms!"				=> sub {
+		my( $name, $value ) = @_;
+		$opt_latency_alert_sms = $value;
+		$opt_latency_alert_sms_set = true;
+		$opt_ping_alert_sms = $value;
+		$opt_ping_alert_sms_set = true;
+		msgWarn( "'--alert-sms is deprecated starting with v4.33.1, please use either '--latency-alert-sms' or '--ping-alert-sms' (or both)" );
+	},
+	"alert-smtp!"				=> sub {
+		my( $name, $value ) = @_;
+		$opt_latency_alert_smtp = $value;
+		$opt_latency_alert_smtp_set = true;
+		$opt_ping_alert_smtp = $value;
+		$opt_ping_alert_smtp_set = true;
+		msgWarn( "'--alert-smtp is deprecated starting with v4.33.1, please use either '--latency-alert-smtp' or '--ping-alert-smtp' (or both)" );
+	},
+	"alert-tts!"				=> sub {
+		my( $name, $value ) = @_;
+		$opt_latency_alert_tts = $value;
+		$opt_latency_alert_tts_set = true;
+		$opt_ping_alert_tts = $value;
+		$opt_ping_alert_tts_set = true;
+		msgWarn( "'--alert-tts is deprecated starting with v4.33.1, please use either '--latency-alert-tts' or '--ping-alert-tts' (or both)" );
+	},
 	# telemetry options
 	"publish-mqtt!"		=> sub {
 		my ( $name, $value ) = @_;
@@ -378,8 +493,7 @@ if( !GetOptions(
 	},
 	"textPrefix=s"		=> \$opt_textPrefix,
 	"prepend=s@"		=> \@opt_prepends,
-	"append=s@"			=> \@opt_appends,
-	"latency=i"			=> \$opt_latency )){
+	"append=s@"			=> \@opt_appends )){
 
 		msgOut( "try '".$ep->runner()->command()." ".$ep->runner()->verb()." --help' to get full usage syntax" );
 		TTP::exit( 1 );
@@ -394,14 +508,22 @@ msgVerbose( "got colored='".( $ep->runner()->colored() ? 'true':'false' )."'" );
 msgVerbose( "got dummy='".( $ep->runner()->dummy() ? 'true':'false' )."'" );
 msgVerbose( "got verbose='".( $ep->runner()->verbose() ? 'true':'false' )."'" );
 msgVerbose( "got device='$opt_device'" );
-# alert options
-msgVerbose( "got alert-file='".( $opt_alert_file ? 'true':'false' )."'" );
-msgVerbose( "got alert-mms='".( $opt_alert_mms ? 'true':'false' )."'" );
-msgVerbose( "got alert-mqtt='".( $opt_alert_mqtt ? 'true':'false' )."'" );
-msgVerbose( "got alert-sms='".( $opt_alert_sms ? 'true':'false' )."'" );
-msgVerbose( "got alert-smtp='".( $opt_alert_smtp ? 'true':'false' )."'" );
-msgVerbose( "got alert-tts='".( $opt_alert_tts ? 'true':'false' )."'" );
-msgVerbose( "got errors='$opt_errors'" );
+# latency alert options
+msgVerbose( "got latency-alert-file='".( $opt_latency_alert_file ? 'true':'false' )."'" );
+msgVerbose( "got latency-alert-mms='".( $opt_latency_alert_mms ? 'true':'false' )."'" );
+msgVerbose( "got latency-alert-mqtt='".( $opt_latency_alert_mqtt ? 'true':'false' )."'" );
+msgVerbose( "got latency-alert-sms='".( $opt_latency_alert_sms ? 'true':'false' )."'" );
+msgVerbose( "got latency-alert-smtp='".( $opt_latency_alert_smtp ? 'true':'false' )."'" );
+msgVerbose( "got latency-alert-tts='".( $opt_latency_alert_tts ? 'true':'false' )."'" );
+msgVerbose( "got latency-threshold='$opt_latency_threshold'" );
+# no ping alert options
+msgVerbose( "got ping-alertfile='".( $opt_ping_alert_file ? 'true':'false' )."'" );
+msgVerbose( "got ping-alertmms='".( $opt_ping_alert_mms ? 'true':'false' )."'" );
+msgVerbose( "got ping-alertmqtt='".( $opt_ping_alert_mqtt ? 'true':'false' )."'" );
+msgVerbose( "got ping-alertsms='".( $opt_ping_alert_sms ? 'true':'false' )."'" );
+msgVerbose( "got ping-alertsmtp='".( $opt_ping_alert_smtp ? 'true':'false' )."'" );
+msgVerbose( "got ping-alerttts='".( $opt_ping_alert_tts ? 'true':'false' )."'" );
+msgVerbose( "got ping-errors='$opt_ping_errors'" );
 # telemetry options
 msgVerbose( "got metric='$opt_metric'" );
 msgVerbose( "got description='$opt_description'" );
@@ -415,70 +537,132 @@ msgVerbose( "got textPrefix='$opt_textPrefix'" );
 msgVerbose( "got prepends=[".join( ',', @opt_prepends )."]" );
 @opt_appends = split( /,/, join( ',', @opt_appends ));
 msgVerbose( "got appends=[".join( ',', @opt_appends )."]" );
-msgVerbose( "got latency='$opt_latency'" );
 
 # device is mandatory
 msgErr( "'--device' option is required, but is not specified" ) if !$opt_device;
 
-# alert options
+# latency alert options
 # disabled media are just ignored (or refused if option was explicit)
-if( $opt_alert_file ){
+if( $opt_latency_alert_file ){
 	if( !$file_enabled ){
-		if( $opt_alert_file_set ){
-			msgErr( "File medium is disabled, --file option is not valid" );
+		if( $opt_latency_alert_file_set ){
+			msgErr( "File medium is disabled, --latency-alert-file option is not valid" );
 		} else {
 			msgWarn( "File medium is disabled and thus ignored" );
-			$opt_alert_file = false;
+			$opt_latency_alert_file = false;
 		}
 	}
 }
-if( $opt_alert_mms ){
+if( $opt_latency_alert_mms ){
 	if( !$mms_enabled ){
-		if( $opt_alert_mms_set ){
-			msgErr( "MMS medium is disabled, --mms option is not valid" );
+		if( $opt_latency_alert_mms_set ){
+			msgErr( "MMS medium is disabled, --latency-alert-mms option is not valid" );
 		} else {
 			msgWarn( "MMS medium is disabled and thus ignored" );
-			$opt_alert_mms = false;
+			$opt_latency_alert_mms = false;
 		}
 	}
 }
-if( $opt_alert_mqtt ){
+if( $opt_latency_alert_mqtt ){
 	if( !$mqtt_enabled ){
-		if( $opt_alert_mqtt_set ){
-			msgErr( "MQTT medium is disabled, --mqtt option is not valid" );
+		if( $opt_latency_alert_mqtt_set ){
+			msgErr( "MQTT medium is disabled, --latency-alert-mqtt option is not valid" );
 		} else {
 			msgWarn( "MQTT medium is disabled and thus ignored" );
-			$opt_alert_mqtt = false;
+			$opt_latency_alert_mqtt = false;
 		}
 	}
 }
-if( $opt_alert_sms ){
+if( $opt_latency_alert_sms ){
 	if( !$sms_enabled ){
-		if( $opt_alert_sms_set ){
-			msgErr( "SMS medium is disabled, --sms option is not valid" );
+		if( $opt_latency_alert_sms_set ){
+			msgErr( "SMS medium is disabled, --latency-alert-sms option is not valid" );
 		} else {
 			msgWarn( "SMS medium is disabled and thus ignored" );
-			$opt_alert_sms = false;
+			$opt_latency_alert_sms = false;
 		}
 	}
 }
-if( $opt_alert_smtp ){
+if( $opt_latency_alert_smtp ){
 	if( !$smtp_enabled ){
-		if( $opt_alert_smtp_set ){
-			msgErr( "SMTP medium is disabled, --smtp option is not valid" );
+		if( $opt_latency_alert_smtp_set ){
+			msgErr( "SMTP medium is disabled, --latency-alert-smtp option is not valid" );
 		} else {
 			msgWarn( "SMTP medium is disabled and thus ignored" );
-			$opt_alert_smtp = false;
+			$opt_latency_alert_smtp = false;
 		}
 	}
 }
-if( $opt_alert_tts ){
+if( $opt_latency_alert_tts ){
 	if( !$tts_enabled ){
-		if( $opt_alert_tts_set ){
-			msgErr( "Text-To-Speech medium is disabled, --tts option is not valid" );
+		if( $opt_latency_alert_tts_set ){
+			msgErr( "Text-To-Speech medium is disabled, --latency-alert-tts option is not valid" );
 		} else {
 			msgWarn( "Text-To-Speech medium is disabled and thus ignored" );
-			$opt_alert_tts = false;
+			$opt_latency_alert_tts = false;
+		}
+	}
+}
+
+# no ping alert options
+# disabled media are just ignored (or refused if option was explicit)
+if( $opt_ping_alert_file ){
+	if( !$file_enabled ){
+		if( $opt_ping_alert_file_set ){
+			msgErr( "File medium is disabled, --ping-alert-file option is not valid" );
+		} else {
+			msgWarn( "File medium is disabled and thus ignored" );
+			$opt_ping_alert_file = false;
+		}
+	}
+}
+if( $opt_ping_alert_mms ){
+	if( !$mms_enabled ){
+		if( $opt_ping_alert_mms_set ){
+			msgErr( "MMS medium is disabled, --ping-alert-mms option is not valid" );
+		} else {
+			msgWarn( "MMS medium is disabled and thus ignored" );
+			$opt_ping_alert_mms = false;
+		}
+	}
+}
+if( $opt_ping_alert_mqtt ){
+	if( !$mqtt_enabled ){
+		if( $opt_ping_alert_mqtt_set ){
+			msgErr( "MQTT medium is disabled, --ping-alert-mqtt option is not valid" );
+		} else {
+			msgWarn( "MQTT medium is disabled and thus ignored" );
+			$opt_ping_alert_mqtt = false;
+		}
+	}
+}
+if( $opt_ping_alert_sms ){
+	if( !$sms_enabled ){
+		if( $opt_ping_alert_sms_set ){
+			msgErr( "SMS medium is disabled, --ping-alert-sms option is not valid" );
+		} else {
+			msgWarn( "SMS medium is disabled and thus ignored" );
+			$opt_ping_alert_sms = false;
+		}
+	}
+}
+if( $opt_ping_alert_smtp ){
+	if( !$smtp_enabled ){
+		if( $opt_ping_alert_smtp_set ){
+			msgErr( "SMTP medium is disabled, --ping-alert-smtp option is not valid" );
+		} else {
+			msgWarn( "SMTP medium is disabled and thus ignored" );
+			$opt_ping_alert_smtp = false;
+		}
+	}
+}
+if( $opt_ping_alert_tts ){
+	if( !$tts_enabled ){
+		if( $opt_ping_alert_tts_set ){
+			msgErr( "Text-To-Speech medium is disabled, --ping-alert-tts option is not valid" );
+		} else {
+			msgWarn( "Text-To-Speech medium is disabled and thus ignored" );
+			$opt_ping_alert_tts = false;
 		}
 	}
 }

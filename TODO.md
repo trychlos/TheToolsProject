@@ -43,7 +43,8 @@
 |  181 | 2026- 9-14 | workload.summary: limit the length of the displayed commands so that the output may stay in a page and doesn't lead to line breaks |
 |  182 | 2026- 9-29 | have a guard against non-existant modules so that we display a clean error message rather than aborting |
 |  183 | 2026-10- 8 | meteor.pl publish package: update date in maintainer/readme.md if exists  |
-|  184 |  |  |
+|  184 | 2026-11-29 | telemetry.pl ping remove old compatibility code for -alert-xxx options (deprecated in v4.33.1) |
+|  185 |  |  |
 
 ---
 ## Done
